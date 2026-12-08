@@ -14,7 +14,7 @@ def main [] {
   ^ln -s ($repo | path join nu autoload) ($cfg_dir | path join autoload)
   '$env.LOCAL_LOADED = "yes"' | save ($cfg_dir | path join local.nu)
 
-  let probe = '{local: $env.LOCAL_LOADED?, dotfiles: $env.DOTFILES_DIR?, path: ($env.PATH | first), banner: $env.config.show_banner} | to nuon | print; exit'
+  let probe = '{local: $env.LOCAL_LOADED?, dotfiles: $env.DOTFILES_DIR?, path: ($env.PATH | first), paths: $env.PATH, banner: $env.config.show_banner} | to nuon | print; exit'
   let out = with-env {HOME: $home, PATH: "/usr/bin:/bin"} {
     "" | ^$nu.current-exe -e $probe | lines | last | from nuon
   }
@@ -22,6 +22,11 @@ def main [] {
   assert equal $out.dotfiles ($home | path join dotfiles)
   assert equal $out.path ($home | path join .local bin)
   assert equal $out.banner false
+  if $nu.os-info.name == "macos" {
+    # /etc/paths entries are present, in /etc/paths order.
+    let system = open --raw /etc/paths | lines | where $it != ""
+    assert equal ($out.paths | where $it in $system) $system
+  }
 
   rm -r $home
   print "nu_config_test ok"
